@@ -282,6 +282,25 @@ export type ContextMode = "full" | "search";
  */
 export type CatalogMode = "full" | "titles";
 
+/**
+ * Embedding model for semantic search (axme_search_kb / reindex).
+ *   "minilm"   — Xenova/all-MiniLM-L6-v2 (English-centric; default, unchanged).
+ *   "e5-small" — Xenova/multilingual-e5-small (multilingual; query/passage prefixes).
+ */
+export const EMBED_MODELS = ["minilm", "e5-small"] as const;
+export type EmbedModel = (typeof EMBED_MODELS)[number];
+
+/**
+ * ONNX weight dtype for the embedder pipeline.
+ *   "fp32" — full precision (default, unchanged).
+ *   "q8"   — 8-bit quantized (~4x smaller, faster; same recall on our benchmark).
+ * fp16 is intentionally not offered: onnxruntime-node 1.x fails to initialize
+ * the multilingual-e5-small fp16 graph (LayerNorm fusion error), so the option
+ * would only produce a broken config. Changing the dtype rebuilds the index.
+ */
+export const EMBED_DTYPES = ["fp32", "q8"] as const;
+export type EmbedDtype = (typeof EMBED_DTYPES)[number];
+
 export interface ProjectConfig {
   /** Default model for agent sessions (architect, engineer, reviewer, tester) */
   model: string;
@@ -299,6 +318,10 @@ export interface ProjectConfig {
    * full context mode.
    */
   catalogMode: CatalogMode;
+  /** Embedding model used to build and query the search index. Defaults to "minilm". */
+  searchModel: EmbedModel;
+  /** Embedding weight dtype. Defaults to "fp32". */
+  searchDtype: EmbedDtype;
 }
 
 export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
@@ -308,6 +331,8 @@ export const DEFAULT_PROJECT_CONFIG: ProjectConfig = {
   presets: ["essential-safety", "ai-agent-guardrails"],
   contextMode: "full",
   catalogMode: "full",
+  searchModel: "minilm",
+  searchDtype: "fp32",
 };
 
 // --- Plans ---

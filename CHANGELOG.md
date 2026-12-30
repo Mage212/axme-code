@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.6.3+mage212.2] - 2026-12-30
+
+Fork build of `Mage212/axme-code`: configurable search embedder on top of `+mage212.1`. Upstream PR to follow.
+
+### Added
+
+- **Configurable search embedder: `search.model` (`minilm` | `e5-small`) and `search.dtype` (`fp32` | `q8`).** New `search:` block in `.axme-code/config.yaml` (CLI: `axme-code config get|set search.model|search.dtype`), defaulting to the previous behaviour (`minilm`/`fp32`) so existing installs are unchanged. `e5-small` loads `Xenova/multilingual-e5-small` and applies the model's required prefixes (`query: ` for search queries, `passage: ` for indexed entries and saved cards); `minilm` keeps no prefix. Motivation: the default `all-MiniLM-L6-v2` is English-centric — on a Russian KB a 12-query "situation" probe scored recall@5 1/12; `e5-small` scores 9/12 on the same probe after the KB moved to English (fp32 9/12, q8 9/12; q8 embeds 861 entries in 78s vs 104s and is ~4x smaller). `fp16` was evaluated and rejected: onnxruntime-node fails to initialize e5-small's fp16 graph (LayerNorm fusion error).
+- **Index model metadata (`_index/embeddings.meta.json`).** `reindex` and incremental saves record model, dtype, model id and dimension. `axme_search_kb` compares the sidecar with the configured embedder and returns a "run `axme-code reindex`" message on mismatch instead of comparing vectors from different models; a missing sidecar is treated as a legacy `minilm`/`fp32` index. `axme_save_memory`/`axme_save_decision` skip embedding on mismatch so they never mix vector spaces. Changing `search.model` or `search.dtype` in search mode rebuilds the index immediately and rolls the config back if the rebuild fails.
+- Covered by `test/config-search.test.ts` (config persistence and fallback, model prefix specs, metadata round-trip and mismatch/legacy/empty-index cases).
+
 ## [0.6.3+mage212.1] - 2026-12-30
 
 Fork build of `Mage212/axme-code`, installed locally from the fork's `main`. Contains everything under [Unreleased] below (including `context.catalog: titles`) plus two fork-only changes. The upstream release track is unaffected; PR #163 carries the catalog option upstream.

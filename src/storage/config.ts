@@ -9,7 +9,7 @@ import { join } from "node:path";
 import yaml from "js-yaml";
 import { atomicWrite, pathExists } from "./engine.js";
 import type { ProjectConfig } from "../types.js";
-import { AXME_CODE_DIR, DEFAULT_PROJECT_CONFIG } from "../types.js";
+import { AXME_CODE_DIR, DEFAULT_PROJECT_CONFIG, EMBED_DTYPES, EMBED_MODELS } from "../types.js";
 
 const CONFIG_FILE = "config.yaml";
 
@@ -62,6 +62,15 @@ function formatConfig(config: ProjectConfig): string {
     `  mode: ${config.contextMode}`,
     `  catalog: ${config.catalogMode}`,
     "",
+    "# Embedding model for semantic search (axme_search_kb / reindex).",
+    "#   minilm   — Xenova/all-MiniLM-L6-v2, English-centric (default)",
+    "#   e5-small — Xenova/multilingual-e5-small, multilingual; uses query/passage prefixes",
+    "#   dtype    — fp32 (default) | q8 (8-bit quantized, ~4x smaller)",
+    "# Switching model or dtype requires a reindex (config set does it when search mode is on).",
+    "search:",
+    `  model: ${config.searchModel}`,
+    `  dtype: ${config.searchDtype}`,
+    "",
   ].join("\n");
 }
 
@@ -78,6 +87,18 @@ function parseConfig(content: string): ProjectConfig {
     }
     if (ctxRaw.catalog === "full" || ctxRaw.catalog === "titles") {
       catalogMode = ctxRaw.catalog;
+    }
+  }
+
+  let searchModel = DEFAULT_PROJECT_CONFIG.searchModel;
+  let searchDtype = DEFAULT_PROJECT_CONFIG.searchDtype;
+  const searchRaw = doc.search;
+  if (searchRaw && typeof searchRaw === "object") {
+    if ((EMBED_MODELS as readonly string[]).includes(searchRaw.model)) {
+      searchModel = searchRaw.model;
+    }
+    if ((EMBED_DTYPES as readonly string[]).includes(searchRaw.dtype)) {
+      searchDtype = searchRaw.dtype;
     }
   }
 
@@ -98,5 +119,7 @@ function parseConfig(content: string): ProjectConfig {
       : DEFAULT_PROJECT_CONFIG.presets,
     contextMode,
     catalogMode,
+    searchModel,
+    searchDtype,
   };
 }
