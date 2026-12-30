@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.6.3+mage212.1] - 2026-12-30
+
+Fork build of `Mage212/axme-code`, installed locally from the fork's `main`. Contains everything under [Unreleased] below (including `context.catalog: titles`) plus two fork-only changes. The upstream release track is unaffected; PR #163 carries the catalog option upstream.
+
+### Changed
+
+- **Self-update is opt-in on the fork.** `backgroundAutoUpdate()` returns before any network call unless `AXME_UPDATE_CHECK=1` is set in the environment (`AXME_NO_UPDATE_CHECK` still forces it off). Reason: the release feed is upstream's, and its binaries do not carry the fork's patches — a silent self-update would replace the installed binary with a build where `context.catalog` is ignored. Rebuilding from the fork is the update path.
+- **Version carries a fork marker**: `0.6.3+mage212.N`, so `axme-code --version` distinguishes fork builds from upstream releases. `semverGreater()` now ignores `+build` metadata (the naive split produced `NaN` for such versions and would have missed a newer upstream release); the real function is exported and tested instead of a copied implementation. The stale root version in `package-lock.json` (0.5.0) is aligned with `package.json`.
+
 ## [Unreleased]
 
 ### Added
