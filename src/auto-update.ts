@@ -5,8 +5,12 @@
  * If a newer version exists, downloads the platform binary and replaces
  * the installed copy. The update takes effect on next VS Code reload.
  *
+ * Opt-in on this fork (Mage212/axme-code): the release feed is upstream's,
+ * whose binaries do not carry the fork's patches, so a silent self-update
+ * would drop them. Set AXME_UPDATE_CHECK=1 to enable the check for one run.
+ *
  * Skipped when: dev mode, not a binary install, checked within 24h,
- * or AXME_NO_UPDATE_CHECK env var is set.
+ * AXME_UPDATE_CHECK is not set, or AXME_NO_UPDATE_CHECK env var is set.
  */
 
 import { homedir } from "node:os";
@@ -55,9 +59,10 @@ function detectPlatform(): string {
   return `${os}-${arch}`;
 }
 
-function semverGreater(a: string, b: string): boolean {
-  const pa = a.replace(/^v/, "").split(".").map(Number);
-  const pb = b.replace(/^v/, "").split(".").map(Number);
+/** Major.minor.patch compare; a leading `v` and `+build` metadata are ignored (semver precedence). */
+export function semverGreater(a: string, b: string): boolean {
+  const pa = a.replace(/^v/, "").split("+")[0].split(".").map(Number);
+  const pb = b.replace(/^v/, "").split("+")[0].split(".").map(Number);
   for (let i = 0; i < 3; i++) {
     if ((pa[i] ?? 0) > (pb[i] ?? 0)) return true;
     if ((pa[i] ?? 0) < (pb[i] ?? 0)) return false;
@@ -160,6 +165,10 @@ export async function backgroundAutoUpdate(): Promise<void> {
   try {
     // Skip in dev mode
     if (AXME_CODE_VERSION === "0.0.0-dev" || AXME_CODE_VERSION === "0.0.0") return;
+
+    // Opt-in on this fork: upstream release binaries lack the fork's patches,
+    // so never replace the installed copy unless explicitly asked to.
+    if (!process.env.AXME_UPDATE_CHECK) return;
 
     // Skip if disabled
     if (process.env.AXME_NO_UPDATE_CHECK) return;

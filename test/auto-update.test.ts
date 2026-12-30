@@ -68,3 +68,30 @@ describe("auto-update helpers", () => {
     assert.ok(["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"].includes(expected));
   });
 });
+
+describe("auto-update is opt-in on the fork", () => {
+  it("semverGreater (real implementation) ignores +build metadata", async () => {
+    const { semverGreater } = await import("../src/auto-update.js");
+    assert.equal(semverGreater("0.6.4", "0.6.3+mage212.1"), true, "a newer upstream release is detected");
+    assert.equal(semverGreater("0.6.3", "0.6.3+mage212.1"), false, "same core version is not newer");
+    assert.equal(semverGreater("0.6.3+mage212.2", "0.6.3+mage212.1"), false, "build metadata never wins");
+    assert.equal(semverGreater("v0.6.4", "0.6.3"), true, "v-prefix still accepted");
+  });
+
+  it("backgroundAutoUpdate performs no network call unless AXME_UPDATE_CHECK is set", async () => {
+    const { backgroundAutoUpdate, getUpdateNotification } = await import("../src/auto-update.js");
+    const prev = process.env.AXME_UPDATE_CHECK;
+    delete process.env.AXME_UPDATE_CHECK;
+    let calls = 0;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () => { calls++; return new Response("{}"); }) as typeof fetch;
+    try {
+      await backgroundAutoUpdate();
+    } finally {
+      globalThis.fetch = realFetch;
+      if (prev !== undefined) process.env.AXME_UPDATE_CHECK = prev;
+    }
+    assert.equal(calls, 0);
+    assert.equal(getUpdateNotification(), null);
+  });
+});
